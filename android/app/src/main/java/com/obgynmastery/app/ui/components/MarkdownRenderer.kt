@@ -121,7 +121,27 @@ private fun processLine(line: String): AnnotatedString {
     return buildAnnotatedString {
         var remaining = line
 
-        // First, check if it's a list item (starts with * or - at beginning of line)
+        // First, check for headers (### Header or ## Header or # Header)
+        val headerMatch = Regex("^#{1,6}\\s+(.+)$").find(remaining)
+        if (headerMatch != null && headerMatch.range.first == 0) {
+            val headerText = headerMatch.groupValues[1]
+            val level = headerMatch.value.count { it == '#' }
+            withStyle(SpanStyle(
+                fontWeight = FontWeight.Bold,
+                fontSize = when (level) {
+                    1 -> 20.sp
+                    2 -> 18.sp
+                    else -> 17.sp
+                },
+                color = MarkdownColors.HeaderBlue
+            )) {
+                append(headerText)
+            }
+            return@buildAnnotatedString
+        }
+
+        // Check if it's a list item (starts with * or - at beginning of line, possibly with indentation)
+        // Matches: "* text", "- text", "*   text", "-   text"
         val bulletMatch = Regex("^([*-])\\s+(.+)$").find(remaining)
         if (bulletMatch != null && bulletMatch.range.first == 0) {
             // It's a list item
@@ -133,7 +153,7 @@ private fun processLine(line: String): AnnotatedString {
             return@buildAnnotatedString
         }
 
-        // Not a list item - process inline markdown
+        // Not a list item or header - process inline markdown
         processInlineMarkdown(remaining)
     }
 }
