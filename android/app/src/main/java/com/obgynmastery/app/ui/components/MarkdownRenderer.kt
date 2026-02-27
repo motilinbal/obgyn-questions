@@ -45,7 +45,7 @@ object MarkdownColors {
 fun MarkdownRenderer(
     text: String,
     modifier: Modifier = Modifier,
-    imageBaseUrl: String = "http://127.0.0.1:8000/api/images/",
+    imageBaseUrl: String = "http://10.100.0.1:8001/api/images/",
     baseTextColor: Color = MarkdownColors.TextPrimary,
     isOption: Boolean = false
 ) {

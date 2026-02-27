@@ -59,6 +59,7 @@ local.properties
 *.log
 *.apk
 *.aar
+*.jks
 
 # OS
 .DS_Store
@@ -79,3 +80,6 @@ Thumbs.db
 
 # mcp files
 .mcp.json
+
+# backup
+/backups

@@ -1,0 +1,15 @@
+[Unit]
+Description=OBGYN Mastery API
+After=network.target mongod.service
+
+[Service]
+Type=simple
+User=ubuntu
+WorkingDirectory=/home/ubuntu/obgyn-questions/backend
+Environment="PATH=/home/ubuntu/obgyn-questions/backend/venv/bin"
+ExecStart=/home/ubuntu/obgyn-questions/backend/venv/bin/uvicorn main:app --host 10.100.0.1 --port 8001
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
