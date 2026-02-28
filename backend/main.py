@@ -1,13 +1,28 @@
 # FastAPI backend for OBGYN Mastery App
-from fastapi import FastAPI
+import logging
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from routers import questions, images
+import time
+
+# Configure logging
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
 
 app = FastAPI(
     title="OBGYN Mastery API",
     description="Private API for OBGYN question study app",
     version="1.0.0"
 )
+
+# Request logging middleware
+@app.middleware("http")
+async def log_requests(request: Request, call_next):
+    start_time = time.time()
+    response = await call_next(request)
+    duration = time.time() - start_time
+    logger.info(f"{request.method} {request.url.path} - {response.status_code} ({duration:.3f}s)")
+    return response
 
 # CORS for development (restrict in production)
 app.add_middleware(

@@ -12,7 +12,7 @@ object ApiClient {
     // For emulator: http://10.0.2.2:8001 (Android emulator localhost)
     // For USB debugging: http://127.0.0.1:8001 (with adb reverse tcp:8001 tcp:8001)
     // For production (WireGuard VPN): http://10.100.0.1:8001
-    private const val BASE_URL = "http://10.100.0.1:8001/api/"
+    private const val BASE_URL = "http://127.0.0.1:8001/api/"
 
     private val loggingInterceptor = HttpLoggingInterceptor().apply {
         level = HttpLoggingInterceptor.Level.BODY

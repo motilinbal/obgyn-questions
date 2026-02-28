@@ -25,51 +25,55 @@ def sanitize_question(doc: dict) -> dict:
 @router.get("/questions/next")
 def get_next_question(current_global_id: int = Query(0, ge=0)):
     """
-    Get the next question based on Mastery Loop priority:
-    1. Unseen questions with global_id > current
-    2. Incorrectly answered questions with global_id > current
-    3. Wrap around to beginning if needed
-    4. Return completion status if all mastered
+    Get the next question - deterministic based on global_id order.
+    Swipe right from question N should ALWAYS go to the same question.
+
+    Priority:
+    1. First pass ALL unseen questions in order (starting from current+1)
+    2. Only after ALL unseen are done, show incorrectly answered questions
+    3. Wrap around circularly
     """
     db = get_db()
     questions = db["questions"]
 
-    # Priority 1: Unseen questions
-    next_unseen = questions.find_one(
-        {"seen": False, "global_id": {"$gt": current_global_id}},
-        sort=[("global_id", ASCENDING)]
-    )
+    # Get total count for wrap-around
+    total = questions.count_documents({})
 
-    if next_unseen:
-        return sanitize_question(next_unseen)
+    # Start from current + 1
+    next_id = current_global_id + 1
+    if next_id > total:
+        next_id = 1
 
-    # Priority 2: Incorrectly answered (after current position)
-    next_incorrect = questions.find_one(
-        {"seen": True, "answered_correctly": False, "global_id": {"$gt": current_global_id}},
-        sort=[("global_id", ASCENDING)]
-    )
+    # First pass: ONLY unseen questions
+    for i in range(total):
+        check_id = ((next_id - 1 + i) % total) + 1
+        question = questions.find_one({"global_id": check_id})
 
-    if next_incorrect:
-        return sanitize_question(next_incorrect)
+        if question is None:
+            continue
 
-    # Check if we need to wrap around to beginning
-    # Try unseen from beginning
-    first_unseen = questions.find_one(
-        {"seen": False},
-        sort=[("global_id", ASCENDING)]
-    )
-    if first_unseen:
-        return sanitize_question(first_unseen)
+        seen = question.get("seen", False)
 
-    # Try incorrect from beginning
-    first_incorrect = questions.find_one(
-        {"seen": True, "answered_correctly": False},
-        sort=[("global_id", ASCENDING)]
-    )
-    if first_incorrect:
-        return sanitize_question(first_incorrect)
+        if not seen:
+            # Unseen - return immediately
+            return sanitize_question(question)
 
-    # Priority 3: All questions mastered
+    # Second pass: Only seen & incorrectly answered (for review)
+    for i in range(total):
+        check_id = ((next_id - 1 + i) % total) + 1
+        question = questions.find_one({"global_id": check_id})
+
+        if question is None:
+            continue
+
+        seen = question.get("seen", False)
+        answered_correctly = question.get("answered_correctly", False)
+
+        if seen and not answered_correctly:
+            # Seen but answered incorrectly - for review
+            return sanitize_question(question)
+
+    # All questions mastered
     return {
         "status": "COMPLETED",
         "message": "Congratulations! You've mastered all questions!"
@@ -79,30 +83,51 @@ def get_next_question(current_global_id: int = Query(0, ge=0)):
 @router.get("/questions/previous")
 def get_previous_question(current_global_id: int = Query(1, ge=1)):
     """
-    Get the previous question for history review.
-    Returns the most recently seen question before current_global_id.
+    Get the previous question - deterministic based on global_id order.
+    Swipe left from question N should ALWAYS go to the same question.
+
+    Logic:
+    1. Try global_id - 1 (previous in sequence)
+    2. Only show if it was seen (answered)
+    3. Keep going backwards until finding seen question
+    4. Wrap around circularly
     """
     db = get_db()
     questions = db["questions"]
 
-    prev_question = questions.find_one(
-        {"seen": True, "global_id": {"$lt": current_global_id}},
-        sort=[("global_id", DESCENDING)]
-    )
+    # Get total count for wrap-around
+    total = questions.count_documents({})
 
-    if prev_question:
-        return sanitize_question(prev_question)
+    # Try global_id - 1 first (deterministic)
+    prev_id = current_global_id - 1
+    if prev_id < 1:
+        prev_id = total  # Wrap to end
 
-    # If no previous, wrap to the last seen question
-    last_seen = questions.find_one(
-        {"seen": True},
-        sort=[("global_id", DESCENDING)]
-    )
+    # Try each question in reverse order until we find one that was seen
+    for i in range(total):
+        check_id = ((prev_id - 1 - i + total) % total) + 1
+        question = questions.find_one({"global_id": check_id})
 
-    if last_seen:
-        return sanitize_question(last_seen)
+        if question is None:
+            continue
 
-    raise HTTPException(status_code=404, detail="No previous questions found")
+        seen = question.get("seen", False)
+
+        if seen:
+            # Only show questions that have been answered
+            return sanitize_question(question)
+
+    # No questions have been seen yet
+    return {
+        "global_id": 0,
+        "test_name": "",
+        "question_number": 0,
+        "question_text": "No questions have been answered yet. Answer some questions first to build your history.",
+        "options": [],
+        "explanation": "",
+        "seen": False,
+        "answered_correctly": False
+    }
 
 
 @router.get("/questions/{global_id}")

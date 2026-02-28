@@ -13,6 +13,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -113,7 +114,7 @@ private fun SwipeableQuestionContent(
 ) {
     val density = LocalDensity.current
     val screenWidthPx = with(density) { 300.dp.toPx() }
-    var offsetX by remember { mutableFloatStateOf(0f) }
+    var totalDragX by remember { mutableFloatStateOf(0f) }
 
     Box(
         modifier = Modifier
@@ -121,16 +122,21 @@ private fun SwipeableQuestionContent(
             .pointerInput(Unit) {
                 detectHorizontalDragGestures(
                     onDragEnd = {
-                        when {
-                            offsetX > screenWidthPx / 2 -> onSwipeRight()
-                            offsetX < -screenWidthPx / 2 -> onSwipeLeft()
+                        val threshold = screenWidthPx / 4
+                        // Swipe right (positive) -> previous
+                        if (totalDragX > threshold && isAnswerSubmitted) {
+                            onSwipeLeft()
                         }
-                        offsetX = 0f
+                        // Swipe left (negative) -> next
+                        else if (totalDragX < -threshold) {
+                            onSwipeRight()
+                        }
+                        totalDragX = 0f
                     },
-                    onDragCancel = { offsetX = 0f },
+                    onDragCancel = { totalDragX = 0f },
                     onHorizontalDrag = { change, dragAmount ->
                         change.consume()
-                        offsetX += dragAmount
+                        totalDragX += dragAmount
                     }
                 )
             }
@@ -202,6 +208,26 @@ private fun SwipeableQuestionContent(
                 }
 
                 Spacer(modifier = Modifier.height(40.dp))
+
+                // DEBUG: Temporary navigation buttons
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    horizontalArrangement = Arrangement.SpaceEvenly
+                ) {
+                    androidx.compose.material3.TextButton(
+                        onClick = { onSwipeLeft() }
+                    ) {
+                        Text("← Prev", color = TextSecondary)
+                    }
+                    androidx.compose.material3.TextButton(
+                        onClick = { onSwipeRight() },
+                        enabled = isAnswerSubmitted
+                    ) {
+                        Text("Next →", color = if (isAnswerSubmitted) TextPrimary else TextSecondary)
+                    }
+                }
             }
         }
     }
